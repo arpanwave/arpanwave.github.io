@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { emailProblem } from "@/lib/email";
 import { site } from "@/lib/site";
 
 const field =
@@ -9,6 +10,8 @@ const field =
 
 export default function Contact() {
   const [copied, setCopied] = useState<"idle" | "yes" | "failed">("idle");
+  const emailInput = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState("");
 
   async function copyEmail() {
     try {
@@ -24,8 +27,15 @@ export default function Contact() {
   function writeEmail(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const from = String(data.get("email")).trim();
+    const wrong = emailProblem(from);
+    setProblem(wrong);
+    if (wrong) {
+      emailInput.current?.focus();
+      return;
+    }
     const subject = encodeURIComponent(String(data.get("subject")));
-    const body = encodeURIComponent(`${data.get("message")}\n\n${data.get("name")}`);
+    const body = encodeURIComponent(`${data.get("message")}\n\n${data.get("name")}\n${from}`);
     window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
   }
 
@@ -55,6 +65,30 @@ export default function Contact() {
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="font-semibold">Your name<input name="name" autoComplete="name" required className={field} /></label>
             <label className="font-semibold">Subject<input name="subject" required className={field} /></label>
+          </div>
+          {/* The line under the field is always there, so a message never moves the button */}
+          <div className="mb-2!">
+            <label htmlFor="contact-email" className="font-semibold">Your email</label>
+            {/* type="text" so that our own message shows, not the browser's */}
+            <input
+              ref={emailInput}
+              id="contact-email"
+              name="email"
+              type="text"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              placeholder="name@gmail.com"
+              aria-invalid={!!problem}
+              aria-describedby="contact-email-problem"
+              onBlur={(e) => setProblem(e.target.value.trim() ? emailProblem(e.target.value) : "")}
+              // Once a problem shows, clear it as soon as it is fixed.
+              onChange={(e) => problem && setProblem(emailProblem(e.target.value))}
+              className={`${field} placeholder:text-soft/80 ${problem ? "border-ember! focus:outline-ember" : ""}`}
+            />
+            <p id="contact-email-problem" role="status" className="mt-1.5 min-h-6 font-medium text-[#ffb694]">{problem}</p>
           </div>
           <label className="block font-semibold">Message<textarea name="message" rows={5} required className={field} /></label>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
