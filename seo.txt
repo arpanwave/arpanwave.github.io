@@ -1,8 +1,10 @@
-edit:
+If the domain changes, edit:
+/lib/site.ts
 /app/robots.ts
 /app/sitemap.ts
-/app/layout.tsx
-/components/ui/PersonSchema.tsx
 
-domain change
-change data/projects.ts
+To add a resume: put the PDF at /public/resume.pdf. The Resume link shows up on the next build.
+
+To turn on the live Link Parser form: in the GitHub repo, open
+Settings > Secrets and variables > Actions > Variables and add
+NEXT_PUBLIC_API_BASE_URL with the backend's address.

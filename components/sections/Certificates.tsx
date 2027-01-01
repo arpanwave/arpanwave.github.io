@@ -1,272 +1,100 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { motion, type PanInfo } from "framer-motion";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
-import { Trophy } from "lucide-react";
-import { motion, type Variants } from "framer-motion";
+import { useState } from "react";
 
-import InfiniteCarousel from "@/lib/InfiniteCarousel";
 import Lightbox from "@/components/ui/Lightbox";
-import { certificates, type Certificate } from "@/data/certs";
+import { certificates } from "@/data/certs";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const n = certificates.length;
 
-const headingContainer: Variants = {
-  hidden: {},
-  show: {
-    transition: {
-      staggerChildren: 0.09,
-      delayChildren: 0.05,
-    },
-  },
-};
-
-const headingWord: Variants = {
-  hidden: {
-    opacity: 0,
-    y: "0.45em",
-    filter: "blur(8px)",
-  },
-  show: {
-    opacity: 1,
-    y: "0em",
-    filter: "blur(0px)",
-    transition: {
-      duration: 0.85,
-      ease: EASE,
-    },
-  },
-};
-
-/**
- * Certificate card dimensions per breakpoint.
- *
- * Original certificate images: 1024 × 736
- * Aspect ratio: approximately 1.39:1
- *
- * Mobile:  280 × 201
- * Tablet:  360 × 259
- * Desktop: 420 × 302
- */
-function useCardMetrics() {
-  const [metrics, setMetrics] = useState({
-    width: 280,
-    height: 201,
-    gap: 16,
-  });
-
-  useEffect(() => {
-    const read = () => {
-      const w = window.innerWidth;
-
-      if (w >= 1024) {
-        setMetrics({
-          width: 420,
-          height: 302,
-          gap: 28,
-        });
-      } else if (w >= 640) {
-        setMetrics({
-          width: 360,
-          height: 259,
-          gap: 24,
-        });
-      } else {
-        setMetrics({
-          width: 280,
-          height: 201,
-          gap: 16,
-        });
-      }
-    };
-
-    read();
-
-    window.addEventListener("resize", read);
-
-    return () => {
-      window.removeEventListener("resize", read);
-    };
-  }, []);
-
-  return metrics;
-}
-
-function CertificateCard({
-  item,
-  width,
-  height,
-  onOpen,
-}: {
-  item: Certificate;
-  width: number;
-  height: number;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      style={{
-        width,
-        height,
-      }}
-      aria-label={`Open ${item.alt}`}
-      className="
-        block
-        cursor-pointer
-        overflow-hidden
-        rounded-2xl
-        border
-        border-[#45464d]
-        bg-[#0f172a]
-      "
-    >
-      <Image
-        src={item.src}
-        alt={item.alt}
-        loading="lazy"
-        width={1024}
-        height={736}
-        draggable={false}
-        className="
-          block
-          h-full
-          w-full
-          object-contain
-        "
-      />
-    </button>
-  );
-}
-
+/** A turntable of certificates: drag, use the arrows, or pick one from the side. */
 export default function Certificates() {
-  const { width, height, gap } = useCardMetrics();
+  const [active, setActive] = useState(2);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const current = certificates[active];
+  const go = (step: number) => setActive((a) => (a + step + n) % n);
 
-  const galleryImages = certificates.map(({ src, alt }) => ({
-    src,
-    alt,
-  }));
+  function onPanEnd(_: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) {
+    if (Math.abs(info.offset.x) > 50) go(info.offset.x < 0 ? 1 : -1);
+  }
 
   return (
-    <section
-      id="certs"
-      className="
-        scroll-mt-10
-        w-full
-        bg-[#101415]
-        py-20
-        pb-42
-        sm:py-24
-        lg:py-27
-      "
-    >
-      <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
-        {/* Section divider */}
-        <div className="flex items-center gap-4">
-          <span
-            className="h-px flex-1 bg-[#45464d]/70"
-            aria-hidden="true"
-          />
-        </div>
-
-        {/* Main section heading */}
-        <motion.h2
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.6 }}
-          variants={headingContainer}
-          className="
-            mt-6
-            max-w-2xl
-            font-display
-            text-3xl
-            font-bold
-            tracking-tight
-            sm:text-4xl
-            lg:text-6xl
-          "
-        >
-          <motion.span
-            variants={headingWord}
-            className="mr-[0.28em] inline-block text-sky-dim"
-          >
-            Certificates
-          </motion.span>
-
-          <motion.span
-            variants={headingWord}
-            className="mr-[0.28em] inline-block text-foreground"
-          >
-            &amp;
-          </motion.span>
-
-          <motion.span
-            variants={headingWord}
-            className="mr-[0.28em] inline-block text-foreground"
-          >
-            Achievements
-          </motion.span>
-
-          <motion.span
-            variants={headingWord}
-            className="inline-block"
-            aria-hidden="true"
-          >
-            <Trophy className="inline-block h-[0.8em] w-[0.8em] align-[-0.08em] text-[#EFBF04]" />
-          </motion.span>
-        </motion.h2>
-
-        {/* Section description */}
-        <p
-          className="
-            mt-4
-            max-w-xl
-            font-body
-            text-base
-            leading-relaxed
-            text-silver/80
-            sm:text-lg
-          "
-        >
-          Continuous learning across the JVM ecosystem, cloud platforms and
-          distributed systems. Tap a certificate to view it full size.
+    <section id="certs" className="overflow-hidden py-24 lg:py-36">
+      <div className="wrap">
+        <h2 className="title">Certificates</h2>
+        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-soft">
+          Five Google cybersecurity courses, plus training in Python, machine learning, APIs and geoprocessing.
         </p>
       </div>
 
-      {/* Certificate carousel */}
-      <div className="marquee-mask-x mt-12 sm:mt-14">
-        <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
-          <InfiniteCarousel
-            key={`${width}-${height}-${gap}`}
-            items={certificates}
-            gap={gap}
-            speed={66}
-            renderItem={(item) => (
-              <CertificateCard
-                item={item}
-                width={width}
-                height={height}
-                onOpen={() =>
-                  setOpenIndex(
-                    certificates.findIndex(
-                      (certificate) => certificate.id === item.id
-                    )
-                  )
-                }
+      <motion.div
+        onPanEnd={onPanEnd}
+        className="relative mt-12 w-full [container-type:inline-size] h-[clamp(15rem,48vw,31rem)] touch-pan-y select-none [perspective:1400px]"
+      >
+        {certificates.map((cert, i) => {
+          // Shortest way round the circle
+          let o = i - active;
+          if (o > n / 2) o -= n;
+          if (o < -n / 2) o += n;
+          const far = Math.abs(o);
+          return (
+            <motion.button
+              key={cert.id}
+              type="button"
+              tabIndex={far ? -1 : 0}
+              aria-hidden={far > 0}
+              aria-label={`Open ${cert.title} at full size`}
+              onClick={() => (far ? setActive(i) : setOpenIndex(i))}
+              initial={false}
+              animate={{
+                x: `calc(-50% + ${o === 0 ? 0 : Math.sign(o) * (34 + (far - 1) * 17)}cqw)`,
+                rotateY: o === 0 ? 0 : -Math.sign(o) * 48,
+                z: -far * 130,
+                opacity: far > 3 ? 0 : 1,
+              }}
+              transition={{ type: "spring", stiffness: 130, damping: 22 }}
+              style={{ zIndex: 20 - far, pointerEvents: far > 3 ? "none" : "auto" }}
+              className="absolute left-1/2 top-0 h-full max-w-[78vw]"
+            >
+              <Image
+                src={cert.src}
+                alt=""
+                width={cert.width}
+                height={cert.height}
+                draggable={false}
+                className={`h-full w-auto max-w-none rounded-md object-contain transition-[filter] duration-500 max-sm:h-auto max-sm:max-h-full max-sm:max-w-[78vw] ${
+                  far ? "brightness-[0.35]" : "shadow-[0_0_120px_-10px_#62c8ff66]"
+                }`}
               />
-            )}
-          />
-        </div>
+            </motion.button>
+          );
+        })}
+      </motion.div>
+
+      <div className="wrap mt-10 flex items-center justify-between gap-4 sm:justify-center sm:gap-10">
+        <button type="button" onClick={() => go(-1)} aria-label="Previous certificate" className="btn btn-line size-13 shrink-0 px-0!">
+          <ChevronLeft aria-hidden />
+        </button>
+        <p aria-live="polite" className="min-h-20 text-center sm:w-[27rem]">
+          <span className="block text-xl font-semibold leading-snug">{current.title}</span>
+          <span className="mt-1 block text-soft">{current.issuer}, {current.date}</span>
+        </p>
+        <button type="button" onClick={() => go(1)} aria-label="Next certificate" className="btn btn-line size-13 shrink-0 px-0!">
+          <ChevronRight aria-hidden />
+        </button>
       </div>
 
-      {/* Full-size certificate viewer */}
       <Lightbox
-        images={galleryImages}
+        images={certificates.map((c) => ({ src: c.src, alt: `${c.title}, ${c.issuer}` }))}
         index={openIndex}
         onClose={() => setOpenIndex(null)}
-        onIndexChange={setOpenIndex}
+        onIndexChange={(i) => {
+          setOpenIndex(i);
+          setActive(i);
+        }}
       />
     </section>
   );
